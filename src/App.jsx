@@ -1,6 +1,7 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect, useMemo } from 'react'
 import { DogeRushProvider } from './context/DogeRushContext'
 import { useDogeRush } from './context/useDogeRush'
+import { buildWeeklyLeaderboardEntries } from './data/leaderboardDemo'
 import { SplashScreen } from './components/SplashScreen'
 import { HomeScreen } from './components/HomeScreen'
 import { MiningUpgradesScreen } from './components/MiningUpgradesScreen'
@@ -12,11 +13,57 @@ import { BottomNavigation } from './components/BottomNavigation'
 import { ProfileModal } from './components/ProfileModal'
 
 function DogeRushShell() {
-  const { availableSpins } = useDogeRush()
+  const {
+    tgInfo,
+    balance,
+    virtualCoinBalance,
+    rigStats,
+    hardwareUpgradeLevels,
+    gameLimits,
+    quizStatus,
+    transactions,
+    withdrawals,
+    weeklyLeaderboardEarned,
+    availableSpins,
+  } = useDogeRush()
   const [showSplash, setShowSplash] = useState(true)
   const [activeTab, setActiveTab] = useState('home')
   const [showUpgrades, setShowUpgrades] = useState(false)
   const [modalMode, setModalMode] = useState(null)
+
+  const isContextReady = useMemo(
+    () =>
+      Boolean(
+        tgInfo &&
+          rigStats &&
+          hardwareUpgradeLevels &&
+          gameLimits &&
+          quizStatus &&
+          Array.isArray(transactions) &&
+          Array.isArray(withdrawals) &&
+          typeof balance === 'number' &&
+          typeof virtualCoinBalance === 'number'
+      ),
+    [
+      tgInfo,
+      rigStats,
+      hardwareUpgradeLevels,
+      gameLimits,
+      quizStatus,
+      transactions,
+      withdrawals,
+      balance,
+      virtualCoinBalance,
+    ]
+  )
+
+  // Warm leaderboard entries during initial splash mount without blocking UI
+  useEffect(() => {
+    buildWeeklyLeaderboardEntries({
+      currentUsername: tgInfo?.username,
+      currentWeeklyDoge: weeklyLeaderboardEarned,
+    })
+  }, [tgInfo?.username, weeklyLeaderboardEarned])
 
   const handleSplashComplete = useCallback(() => {
     setShowSplash(false)
@@ -26,7 +73,9 @@ function DogeRushShell() {
 
   return (
     <div className="min-h-screen w-full bg-[#DCD4FC] text-[#181433] sm:flex sm:justify-center">
-      {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+      {showSplash && (
+        <SplashScreen isContextReady={isContextReady} onComplete={handleSplashComplete} />
+      )}
 
       {/* Mobile-First Light Fintech Shell */}
       <div
